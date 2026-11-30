@@ -12,6 +12,8 @@ export const prelevements = pgTable("prelevements", {
   completed: boolean("completed").default(false).notNull(),
   endDate: timestamp("end_date"),
   totalAmount: real("total_amount"),
+  /** Capital emprunté (hors intérêts), affiché sur la page Crédits */
+  borrowedAmount: real("borrowed_amount"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

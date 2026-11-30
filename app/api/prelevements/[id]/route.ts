@@ -12,7 +12,7 @@ export async function PUT(
     const db = getDb();
     const { id } = await params;
     const body = await request.json();
-    const { title, day, amount, completed, category, endDate, totalAmount } = body;
+    const { title, day, amount, completed, category, endDate, totalAmount, borrowedAmount } = body;
 
     const updateData: Record<string, unknown> = { updatedAt: new Date() };
     if (title !== undefined) updateData.title = title;
@@ -22,6 +22,7 @@ export async function PUT(
     if (category !== undefined) updateData.category = category;
     if (endDate !== undefined) updateData.endDate = endDate ? new Date(endDate) : null;
     if (totalAmount !== undefined) updateData.totalAmount = totalAmount ? Number(totalAmount) : null;
+    if (borrowedAmount !== undefined) updateData.borrowedAmount = borrowedAmount ? Number(borrowedAmount) : null;
 
     const result = await db
       .update(prelevements)
