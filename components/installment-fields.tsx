@@ -17,11 +17,13 @@ export type InstallmentFormValue = {
   startMonth: string;
   /** "YYYY-MM" de la dernière échéance */
   endMonth: string;
+  /** Capital emprunté (optionnel, hors intérêts) */
+  borrowed: string;
 };
 
 export const emptyInstallment = (): InstallmentFormValue => {
   const now = monthIndexOf(new Date());
-  return { startMonth: monthIndexToInput(now), endMonth: "" };
+  return { startMonth: monthIndexToInput(now), endMonth: "", borrowed: "" };
 };
 
 /** Pré-remplit le formulaire depuis un prélèvement existant */
@@ -31,6 +33,7 @@ export const installmentFromPrelevement = (p: InstallmentSource): InstallmentFor
   return {
     startMonth: monthIndexToInput(info.firstMonth),
     endMonth: monthIndexToInput(info.lastMonth),
+    borrowed: p.borrowedAmount ? String(p.borrowedAmount) : "",
   };
 };
 
@@ -38,15 +41,17 @@ export const installmentFromPrelevement = (p: InstallmentSource): InstallmentFor
 export const installmentToPayload = (
   value: InstallmentFormValue,
   amount: number
-): { endDate: string | null; totalAmount: number | null } => {
+): { endDate: string | null; totalAmount: number | null; borrowedAmount: number | null } => {
   const start = parseMonthIndex(value.startMonth);
   const end = parseMonthIndex(value.endMonth);
-  if (end === null) return { endDate: null, totalAmount: null };
+  if (end === null) return { endDate: null, totalAmount: null, borrowedAmount: null };
+  const borrowed = Number.parseFloat(value.borrowed.replace(",", "."));
   const count = start !== null && start <= end ? countInstallments(start, end) : 1;
   // Le 15 du mois : aucun décalage de fuseau horaire ne peut changer le mois
   return {
     endDate: `${value.endMonth}-15`,
     totalAmount: Math.round(count * Math.abs(amount) * 100) / 100,
+    borrowedAmount: borrowed > 0 ? borrowed : null,
   };
 };
 
@@ -103,6 +108,19 @@ export const InstallmentFields = ({ value, onChange, amount }: Props) => {
             onChange({ ...value, endMonth: addMonths(value.startMonth, n - 1) });
           }}
         />
+      </div>
+
+      <div className="space-y-1.5">
+        <label className="text-sm font-medium">Montant emprunté (€)</label>
+        <Input
+          type="number"
+          inputMode="decimal"
+          step="0.01"
+          placeholder="Ex : 5500 (optionnel)"
+          value={value.borrowed}
+          onChange={(e) => onChange({ ...value, borrowed: e.target.value })}
+        />
+        <p className="text-xs text-muted-foreground">Le prix de l&apos;achat, hors intérêts.</p>
       </div>
 
       <div className="rounded-xl bg-accent-muted px-3 py-2 text-xs">

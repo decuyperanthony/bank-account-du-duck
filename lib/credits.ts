@@ -21,6 +21,7 @@ export type InstallmentSource = {
   completed: boolean;
   endDate?: string | Date | null;
   totalAmount?: number | null;
+  borrowedAmount?: number | null;
 };
 
 /** Mois absolu (année * 12 + mois 0-11), pratique pour les différences */

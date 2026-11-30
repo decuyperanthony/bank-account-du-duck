@@ -35,6 +35,7 @@ type PrelevementType = {
   completed: boolean;
   endDate?: string | null;
   totalAmount?: number | null;
+  borrowedAmount?: number | null;
 };
 
 // Durée pendant laquelle un prélèvement reste "en cours d'animation" :
@@ -285,7 +286,7 @@ export default function Prelevement() {
       category: editForm.category,
       ...(editForm.isInstallment
         ? installmentToPayload(editForm.installment, newAmount)
-        : { endDate: null, totalAmount: null }),
+        : { endDate: null, totalAmount: null, borrowedAmount: null }),
     };
 
     // Optimistic update
@@ -335,7 +336,7 @@ export default function Prelevement() {
       category: newPrelevement.category,
       ...(newPrelevement.isInstallment
         ? installmentToPayload(newPrelevement.installment, Number.parseFloat(newPrelevement.amount))
-        : { endDate: null, totalAmount: null }),
+        : { endDate: null, totalAmount: null, borrowedAmount: null }),
     };
 
     // Optimistic update with temporary ID

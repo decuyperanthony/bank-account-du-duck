@@ -45,6 +45,11 @@ const CreditCard = ({ p, info }: Credit) => (
         <p className="text-xs text-muted-foreground">
           {CATEGORY_LABELS[p.category as Category] ?? p.category} · le {p.day} du mois
         </p>
+        {p.borrowedAmount ? (
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Emprunté <span className="font-medium text-foreground tabular-nums">{formatEuro(p.borrowedAmount)}</span>
+          </p>
+        ) : null}
       </div>
       <div className="text-right">
         <p className="font-semibold tabular-nums">{formatEuro(p.amount, 2)}</p>
@@ -104,7 +109,7 @@ export default function CreditsPage() {
     fetchData();
   }, [fetchData]);
 
-  const { active, finished, totalRemaining, totalMonthly } = useMemo(() => {
+  const { active, finished, totalRemaining, totalMonthly, totalBorrowed } = useMemo(() => {
     const credits: Credit[] = prelevements
       .map((p) => ({ p, info: getInstallmentInfo(p) }))
       .filter((c): c is Credit => c.info !== null);
@@ -116,6 +121,7 @@ export default function CreditsPage() {
       finished: credits.filter((c) => c.info.isFinished),
       totalRemaining: active.reduce((s, c) => s + c.info.remainingAmount, 0),
       totalMonthly: active.reduce((s, c) => s + c.p.amount, 0),
+      totalBorrowed: active.reduce((s, c) => s + (c.p.borrowedAmount ?? 0), 0),
     };
   }, [prelevements]);
 
@@ -142,6 +148,11 @@ export default function CreditsPage() {
             restant dû · <span className="text-foreground">{formatEuro(totalMonthly, 2)}/mois</span> sur{" "}
             {active.length} crédit{active.length > 1 ? "s" : ""}
           </p>
+          {totalBorrowed > 0 && (
+            <p className="text-sm text-muted-foreground">
+              sur <span className="text-foreground tabular-nums">{formatEuro(totalBorrowed)}</span> empruntés au total
+            </p>
+          )}
         </div>
 
         <Section title="Projection des dépenses fixes" icon={<CalendarClock className="size-4" />}>
