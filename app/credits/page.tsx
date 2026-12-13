@@ -11,6 +11,7 @@ import {
   formatEuro,
   formatMonth,
   getInstallmentInfo,
+  parseMonthIndex,
   type InstallmentInfo,
   type InstallmentSource,
 } from "@/lib/credits";
@@ -18,6 +19,60 @@ import { ROUTES } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 type Credit = { p: InstallmentSource; info: InstallmentInfo };
+
+type HistoryCredit = {
+  id: number;
+  title: string;
+  day: number;
+  amount: number;
+  borrowedAmount: number | null;
+  installments: number;
+  firstMonth: string;
+  lastMonth: string;
+  endedEarly: boolean;
+};
+
+/** Crédit retiré de la liste des prélèvements : on garde la trace qu'il a existé */
+const HistoryCard = ({ c }: { c: HistoryCredit }) => {
+  const repaid = c.amount * c.installments;
+  const cost = c.borrowedAmount ? repaid - c.borrowedAmount : 0;
+  return (
+    <div className="rounded-2xl bg-bg-tertiary/60 p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate font-semibold">{c.title}</p>
+          <p className="text-xs capitalize text-muted-foreground">
+            {formatMonth(parseMonthIndex(c.firstMonth)!, true)} → {formatMonth(parseMonthIndex(c.lastMonth)!, true)}
+          </p>
+        </div>
+        <span
+          className={cn(
+            "shrink-0 rounded-full px-2 py-0.5 text-xs font-medium",
+            c.endedEarly ? "bg-warning/15 text-warning" : "bg-success/15 text-success"
+          )}
+        >
+          {c.endedEarly ? "Arrêté avant la fin" : "Terminé ✓"}
+        </span>
+      </div>
+      <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
+        <div>
+          <p className="text-muted-foreground">Emprunté</p>
+          <p className="font-medium tabular-nums">{c.borrowedAmount ? formatEuro(c.borrowedAmount) : "—"}</p>
+        </div>
+        <div className="text-center">
+          <p className="text-muted-foreground">Échéances</p>
+          <p className="font-medium tabular-nums">
+            {c.installments} × {formatEuro(c.amount, 2)}
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="text-muted-foreground">Coût du crédit</p>
+          <p className="font-medium tabular-nums">{cost > 0.5 ? `+${formatEuro(cost)}` : "—"}</p>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 const Section = ({
   title,
@@ -85,6 +140,7 @@ const CreditCard = ({ p, info }: Credit) => (
 
 export default function CreditsPage() {
   const [prelevements, setPrelevements] = useState<InstallmentSource[]>([]);
+  const [history, setHistory] = useState<HistoryCredit[]>([]);
   const [loading, setLoading] = useState(true);
   const { isOnline, getCachedPrelevements } = useOfflineSync();
 
@@ -108,6 +164,13 @@ export default function CreditsPage() {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  useEffect(() => {
+    fetch("/api/credit-history")
+      .then((r) => (r.ok ? r.json() : []))
+      .then(setHistory)
+      .catch(() => setHistory([]));
+  }, []);
 
   const { active, finished, totalRemaining, totalMonthly, totalBorrowed } = useMemo(() => {
     const credits: Credit[] = prelevements
@@ -186,14 +249,21 @@ export default function CreditsPage() {
           )}
         </Section>
 
-        {finished.length > 0 && (
+        {(finished.length > 0 || history.length > 0) && (
           <Section title="Terminés" icon={<CheckCircle2 className="size-4 text-success" />}>
             <p className="mb-3 text-xs text-muted-foreground">
-              Ces prélèvements ont fini d&apos;être payés : tu peux les supprimer depuis l&apos;accueil.
+              {finished.length > 0
+                ? "Les crédits finis sont à supprimer depuis l'accueil : ils restent ici, dans l'historique."
+                : "Les crédits supprimés de tes prélèvements restent ici, pour garder la trace."}
             </p>
-            <div className="space-y-3 opacity-70">
+            <div className="space-y-3">
               {finished.map((c) => (
-                <CreditCard key={c.p.id} {...c} />
+                <div key={c.p.id} className="opacity-70">
+                  <CreditCard {...c} />
+                </div>
+              ))}
+              {history.map((c) => (
+                <HistoryCard key={c.id} c={c} />
               ))}
             </div>
           </Section>
