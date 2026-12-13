@@ -27,6 +27,7 @@ import {
   Banknote,
   ChevronDown,
   ChevronUp,
+  Pencil,
 } from "lucide-react";
 
 type Prelevement = {
@@ -54,13 +55,6 @@ export default function StatsPage() {
   const [prelevements, setPrelevements] = useState<Prelevement[]>([]);
   const [loading, setLoading] = useState(true);
   const [expandedCategory, setExpandedCategory] = useState<Category | null>(null);
-
-  // Quick add forms
-  const [showSalaryInput, setShowSalaryInput] = useState(false);
-  const [salaryTitle, setSalaryTitle] = useState("Salaire");
-  const [salaryAmount, setSalaryAmount] = useState("");
-  const [salaryDay, setSalaryDay] = useState("1");
-
 
   const fetchData = useCallback(async () => {
     try {
@@ -98,18 +92,23 @@ export default function StatsPage() {
     }
   };
 
-  const handleAddSalary = async () => {
-    const amount = Number.parseFloat(salaryAmount);
-    const day = Number.parseInt(salaryDay);
-    if (!salaryTitle.trim() || isNaN(amount) || amount <= 0 || isNaN(day)) return;
-
-    await addQuickPrelevement(salaryTitle.trim(), -amount, day, "revenu");
-    setSalaryAmount("");
-    setSalaryTitle("Salaire");
-    setSalaryDay("1");
-    setShowSalaryInput(false);
+  /** Crée (id = null) ou modifie un revenu ; les revenus sont stockés en montant négatif */
+  const saveRevenu = async (id: number | null, title: string, amount: number, day: number) => {
+    if (id === null) {
+      await addQuickPrelevement(title, -Math.abs(amount), day, "revenu");
+      return;
+    }
+    try {
+      const response = await fetch(`/api/prelevements/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, amount: -Math.abs(amount), day }),
+      });
+      if (response.ok) await fetchData();
+    } catch (error) {
+      console.error("Failed to update revenu:", error);
+    }
   };
-
 
   const stats = useMemo(() => {
     // Les crédits terminés (ou pas encore commencés) ne comptent pas ce mois-ci
@@ -217,68 +216,8 @@ export default function StatsPage() {
           </div>
         </div>
 
-        {/* Quick Action: Salaire (les courses viennent désormais de l'import du relevé) */}
-        <div className="grid grid-cols-1 gap-3">
-          {/* Salary Quick Add */}
-          <div className={cn("bg-card rounded-xl border border-border overflow-hidden")}>
-            <button
-              type="button"
-              onClick={() => setShowSalaryInput(!showSalaryInput)}
-              className="w-full p-4 flex items-center gap-3 hover:bg-bg-tertiary/50 transition-colors"
-            >
-              <div className="flex items-center justify-center size-10 rounded-full bg-green-500/20">
-                <Banknote className="size-5 text-green-400" />
-              </div>
-              <div className="flex-1 text-left">
-                <p className="font-medium text-sm">Salaire</p>
-                {stats.revenus.length > 0 ? (
-                  <p className="text-xs text-green-400 font-medium">
-                    +{stats.totalRevenus.toFixed(0)} €
-                  </p>
-                ) : (
-                  <p className="text-xs text-muted-foreground">Ajouter</p>
-                )}
-              </div>
-              {showSalaryInput ? (
-                <ChevronUp className="size-4 text-muted-foreground" />
-              ) : (
-                <Plus className="size-4 text-muted-foreground" />
-              )}
-            </button>
-            {showSalaryInput && (
-              <div className="border-t border-border p-3 space-y-2">
-                <Input
-                  placeholder="Titre (ex: Salaire)"
-                  value={salaryTitle}
-                  onChange={(e) => setSalaryTitle(e.target.value)}
-                  className="h-8 text-sm"
-                />
-                <Input
-                  type="number"
-                  step="0.01"
-                  placeholder="Montant net"
-                  value={salaryAmount}
-                  onChange={(e) => setSalaryAmount(e.target.value)}
-                  className="h-8 text-sm"
-                />
-                <Input
-                  type="number"
-                  min="1"
-                  max="31"
-                  placeholder="Jour"
-                  value={salaryDay}
-                  onChange={(e) => setSalaryDay(e.target.value)}
-                  className="h-8 text-sm"
-                />
-                <Button onClick={handleAddSalary} size="sm" className="w-full h-8 text-sm">
-                  <Check className="size-3 mr-1" />
-                  Ajouter
-                </Button>
-              </div>
-            )}
-          </div>
-
-        </div>
+        {/* Revenus : modifier ou ajouter (salaire, titres-restaurant...) */}
+        <RevenusEditor revenus={stats.revenus} totalRevenus={stats.totalRevenus} onSave={saveRevenu} />
 
         {/* Summary Cards */}
         <div className="grid grid-cols-2 gap-4">
@@ -419,6 +358,147 @@ function SummaryCard({ icon, iconBg, iconColor, label, value, valueColor }: Summ
       <p className={cn("text-xl font-bold", valueColor)}>
         {value.toFixed(2)} €
       </p>
+    </div>
+  );
+}
+
+// Revenus : liste modifiable + ajout
+type RevenuForm = { title: string; amount: string; day: string };
+
+function RevenusEditor({
+  revenus,
+  totalRevenus,
+  onSave,
+}: {
+  revenus: Prelevement[];
+  totalRevenus: number;
+  onSave: (id: number | null, title: string, amount: number, day: number) => Promise<void>;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  // id du revenu en cours de modification, "new" pour un ajout
+  const [editing, setEditing] = useState<number | "new" | null>(null);
+  const [form, setForm] = useState<RevenuForm>({ title: "", amount: "", day: "1" });
+  const [saving, setSaving] = useState(false);
+
+  const startEdit = (item: Prelevement) => {
+    setEditing(item.id);
+    setForm({ title: item.title.trim(), amount: String(Math.abs(item.amount)), day: String(item.day) });
+  };
+  const startNew = () => {
+    setEditing("new");
+    setForm({ title: "Salaire", amount: "", day: "1" });
+  };
+
+  const submit = async () => {
+    const amount = Number.parseFloat(form.amount.replace(",", "."));
+    const day = Number.parseInt(form.day);
+    if (!form.title.trim() || isNaN(amount) || amount <= 0 || isNaN(day) || day < 1 || day > 31) return;
+    setSaving(true);
+    await onSave(editing === "new" ? null : editing, form.title.trim(), amount, day);
+    setSaving(false);
+    setEditing(null);
+  };
+
+  const formFields = (
+    <div className="space-y-2 rounded-xl bg-bg-tertiary/60 p-3">
+      <Input
+        placeholder="Nom (ex : Salaire, Titres-restaurant)"
+        value={form.title}
+        onChange={(e) => setForm({ ...form, title: e.target.value })}
+        className="h-9 text-sm"
+      />
+      <div className="grid grid-cols-2 gap-2">
+        <Input
+          type="number"
+          inputMode="decimal"
+          step="0.01"
+          placeholder="Montant (€)"
+          value={form.amount}
+          onChange={(e) => setForm({ ...form, amount: e.target.value })}
+          className="h-9 text-sm"
+        />
+        <Input
+          type="number"
+          min="1"
+          max="31"
+          placeholder="Jour du mois"
+          value={form.day}
+          onChange={(e) => setForm({ ...form, day: e.target.value })}
+          className="h-9 text-sm"
+        />
+      </div>
+      <div className="flex gap-2">
+        <Button onClick={submit} disabled={saving} size="sm" className="h-9 flex-1 text-sm">
+          <Check className="mr-1 size-3" />
+          Enregistrer
+        </Button>
+        <Button onClick={() => setEditing(null)} variant="outline" size="sm" className="h-9 text-sm">
+          Annuler
+        </Button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-border bg-card">
+      <button
+        type="button"
+        onClick={() => setExpanded(!expanded)}
+        className="flex w-full items-center gap-3 p-4 transition-colors hover:bg-bg-tertiary/50"
+      >
+        <div className="flex size-10 items-center justify-center rounded-full bg-green-500/20">
+          <Banknote className="size-5 text-green-400" />
+        </div>
+        <div className="flex-1 text-left">
+          <p className="text-sm font-medium">Salaire & revenus</p>
+          <p className="text-xs font-medium text-green-400">
+            {revenus.length > 0 ? `+${totalRevenus.toFixed(0)} € par mois` : "Ajouter"}
+          </p>
+        </div>
+        {expanded ? (
+          <ChevronUp className="size-4 text-muted-foreground" />
+        ) : (
+          <ChevronDown className="size-4 text-muted-foreground" />
+        )}
+      </button>
+
+      {expanded && (
+        <div className="space-y-2 border-t border-border p-3">
+          {revenus.map((item) =>
+            editing === item.id ? (
+              <div key={item.id}>{formFields}</div>
+            ) : (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => startEdit(item)}
+                className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-bg-tertiary/50"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{item.title.trim()}</p>
+                  <p className="text-xs text-muted-foreground">le {item.day} du mois</p>
+                </div>
+                <span className="text-sm font-semibold tabular-nums text-green-400">
+                  +{Math.abs(item.amount).toFixed(2)} €
+                </span>
+                <Pencil className="size-3.5 text-muted-foreground" />
+              </button>
+            )
+          )}
+
+          {editing === "new" ? (
+            formFields
+          ) : (
+            <button
+              type="button"
+              onClick={startNew}
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-medium text-accent-primary"
+            >
+              <Plus className="size-4" /> Ajouter un revenu
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
