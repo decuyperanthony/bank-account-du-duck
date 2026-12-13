@@ -36,6 +36,8 @@ type PrelevementType = {
   endDate?: string | null;
   totalAmount?: number | null;
   borrowedAmount?: number | null;
+  /** false : revenu (salaire...) suivi dans les stats, absent de cette liste */
+  showInList?: boolean;
 };
 
 // Durée pendant laquelle un prélèvement reste "en cours d'animation" :
@@ -152,10 +154,12 @@ export default function Prelevement() {
   };
 
   const toggleAll = async () => {
-    const allCompleted = prelevements.every((p) => p.completed);
+    // Seuls les prélèvements affichés comptent (pas le salaire, masqué)
+    const visibleNow = prelevements.filter((p) => p.showInList !== false);
+    const allCompleted = visibleNow.every((p) => p.completed);
     setIsLoading(true);
     startToggleFeedback(
-      prelevements.map((p) => ({ id: p.id, completed: p.completed })),
+      visibleNow.map((p) => ({ id: p.id, completed: p.completed })),
       !allCompleted
     );
 
@@ -398,14 +402,17 @@ export default function Prelevement() {
     }
   };
 
-  const totalAVenir = prelevements
+  // Le salaire & co (showInList = false) ne font pas partie de la liste ni du total à venir
+  const listed = prelevements.filter((p) => p.showInList !== false);
+
+  const totalAVenir = listed
     .filter((p) => !p.completed)
     .reduce((sum, p) => sum + p.amount, 0);
 
-  const allCompleted = prelevements.length > 0 && prelevements.every((p) => p.completed);
+  const allCompleted = listed.length > 0 && listed.every((p) => p.completed);
 
   const headerSubtitle =
-    prelevements.length > 0
+    listed.length > 0
       ? `${Math.abs(totalAVenir).toFixed(2)} € à venir`
       : undefined;
 
@@ -452,7 +459,7 @@ export default function Prelevement() {
                   id="toggle-all"
                   checked={allCompleted}
                   onCheckedChange={toggleAll}
-                  disabled={isLoading || prelevements.length === 0}
+                  disabled={isLoading || listed.length === 0}
                 />
                 <label
                   htmlFor="toggle-all"
@@ -486,7 +493,7 @@ export default function Prelevement() {
 
             {/* Prélèvements à venir */}
             {(() => {
-              const sorted = [...prelevements].sort((a, b) => a.day - b.day);
+              const sorted = [...listed].sort((a, b) => a.day - b.day);
               // Tant que l'animation tourne, la ligne reste dans sa section
               // d'origine : on voit clairement ce qu'on vient de cocher.
               const sectionCompleted = (p: PrelevementType) =>
