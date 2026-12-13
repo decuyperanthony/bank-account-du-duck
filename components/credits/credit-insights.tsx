@@ -43,7 +43,7 @@ export const EndingsTimeline = ({
           <li key={g.freedMonth} className="relative">
             <span className="absolute -left-[26px] top-1 size-3 rounded-full bg-success ring-4 ring-background" />
             <div className="flex items-baseline justify-between gap-2">
-              <p className="font-semibold capitalize">{formatMonth(g.freedMonth)}</p>
+              <p className="font-semibold">Dès {formatMonth(g.freedMonth)}</p>
               <p className="text-sm font-semibold text-success tabular-nums">
                 −{formatEuro(g.freedAmount, 2)}/mois
               </p>
@@ -59,7 +59,7 @@ export const EndingsTimeline = ({
                     {p.title}
                     <span className="text-muted-foreground">
                       {" "}
-                      · {info.remainingCount} éch. restante{info.remainingCount > 1 ? "s" : ""}
+                      · fin {formatMonth(info.lastMonth, true)}
                     </span>
                   </span>
                   <span className="tabular-nums text-muted-foreground">
