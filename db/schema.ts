@@ -14,6 +14,8 @@ export const prelevements = pgTable("prelevements", {
   totalAmount: real("total_amount"),
   /** Capital emprunté (hors intérêts), affiché sur la page Crédits */
   borrowedAmount: real("borrowed_amount"),
+  /** false : revenu suivi dans les stats (salaire...) mais absent de la liste des prélèvements */
+  showInList: boolean("show_in_list").default(true).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

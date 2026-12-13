@@ -34,7 +34,7 @@ export async function POST(request: Request) {
   try {
     const db = getDb();
     const body = await request.json();
-    const { title, day, amount, category, endDate, totalAmount, borrowedAmount } = body;
+    const { title, day, amount, category, endDate, totalAmount, borrowedAmount, showInList } = body;
 
     if (!title || day === undefined || amount === undefined) {
       return NextResponse.json(
@@ -54,6 +54,7 @@ export async function POST(request: Request) {
         endDate: endDate ? new Date(endDate) : null,
         totalAmount: totalAmount ? Number(totalAmount) : null,
         borrowedAmount: borrowedAmount ? Number(borrowedAmount) : null,
+        showInList: showInList !== false,
       })
       .returning();
 

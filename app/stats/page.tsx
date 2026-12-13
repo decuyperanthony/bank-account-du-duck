@@ -76,13 +76,14 @@ export default function StatsPage() {
     title: string,
     amount: number,
     day: number,
-    category: string
+    category: string,
+    showInList = true
   ) => {
     try {
       const response = await fetch("/api/prelevements", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, amount, day, category }),
+        body: JSON.stringify({ title, amount, day, category, showInList }),
       });
       if (response.ok) {
         await fetchData();
@@ -95,7 +96,7 @@ export default function StatsPage() {
   /** Crée (id = null) ou modifie un revenu ; les revenus sont stockés en montant négatif */
   const saveRevenu = async (id: number | null, title: string, amount: number, day: number) => {
     if (id === null) {
-      await addQuickPrelevement(title, -Math.abs(amount), day, "revenu");
+      await addQuickPrelevement(title, -Math.abs(amount), day, "revenu", false);
       return;
     }
     try {
