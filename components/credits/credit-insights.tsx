@@ -75,70 +75,66 @@ export const EndingsTimeline = ({
   );
 };
 
-/** Barres : total des dépenses fixes prévu sur les prochains mois */
-export const ProjectionChart = ({
-  prelevements,
-  months = 18,
-}: {
-  prelevements: InstallmentSource[];
-  months?: number;
-}) => {
-  const points = useMemo(() => getProjection(prelevements, months), [prelevements, months]);
-  const max = Math.max(1, ...points.map((p) => p.expenses));
-  const first = points[0]?.expenses ?? 0;
-  const last = points[points.length - 1]?.expenses ?? 0;
-  const saved = first - last;
+/**
+ * Ce que tu paieras par mois : un palier à chaque fois que le total change
+ * (fin d'un crédit...), avec une barre proportionnelle au montant.
+ */
+export const PaymentSteps = ({ prelevements }: { prelevements: InstallmentSource[] }) => {
+  const steps = useMemo(() => {
+    const points = getProjection(prelevements, 36);
+    const result: { month: number; expenses: number; installments: number; delta: number }[] = [];
+    points.forEach((pt, i) => {
+      const prev = points[i - 1];
+      if (i === 0 || Math.abs(pt.expenses - prev.expenses) > 0.005) {
+        result.push({ ...pt, delta: prev ? pt.expenses - prev.expenses : 0 });
+      }
+    });
+    return result.slice(0, 5);
+  }, [prelevements]);
+
+  const max = Math.max(1, ...steps.map((s) => s.expenses));
+  const totalDelta = steps[steps.length - 1].expenses - steps[0].expenses;
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-end justify-between">
-        <div>
-          <p className="text-xs text-muted-foreground">Ce mois-ci</p>
-          <p className="text-xl font-bold tabular-nums">{formatEuro(first)}</p>
-        </div>
-        {saved > 0 && (
-          <div className="flex items-center gap-1 text-sm font-medium text-success">
-            <TrendingDown className="size-4" />
-            {formatEuro(saved)}/mois dans {months - 1} mois
+    <div className="space-y-4">
+      {steps.map((step, i) => (
+        <div key={step.month}>
+          <div className="flex items-baseline justify-between gap-2">
+            <p className="text-sm text-muted-foreground">
+              {i === 0 ? "Ce mois-ci" : `Dès ${formatMonth(step.month)}`}
+            </p>
+            {i > 0 && (
+              <span className={cn("text-sm font-medium tabular-nums", step.delta < 0 ? "text-success" : "text-error")}>
+                {step.delta < 0 ? "−" : "+"}
+                {formatEuro(Math.abs(step.delta))}
+              </span>
+            )}
           </div>
-        )}
-      </div>
-
-      <div className="flex h-32 items-end gap-[3px]" role="img" aria-label="Projection des dépenses fixes">
-        {points.map((pt, i) => {
-          const dropped = i > 0 && pt.expenses < points[i - 1].expenses - 0.01;
-          const fixed = pt.expenses - pt.installments;
-          return (
-            <div
-              key={pt.month}
-              className="group relative flex h-full flex-1 flex-col justify-end"
-              title={`${formatMonth(pt.month)} : ${formatEuro(pt.expenses)} (dont ${formatEuro(pt.installments)} de crédits)`}
-            >
+          <div className="mt-1.5 flex items-center gap-3">
+            <div className="h-3 flex-1 overflow-hidden rounded-full bg-bg-tertiary">
               <div
-                className={cn("w-full rounded-t-sm bg-accent-primary/80", dropped && "bg-success")}
-                style={{ height: `${(pt.installments / max) * 100}%` }}
-              />
-              <div
-                className="w-full bg-muted-foreground/30"
-                style={{ height: `${(fixed / max) * 100}%` }}
+                className="h-full rounded-full bg-accent-primary"
+                style={{ width: `${(step.expenses / max) * 100}%` }}
               />
             </div>
-          );
-        })}
-      </div>
-      <div className="flex justify-between text-[10px] text-muted-foreground capitalize">
-        <span>{formatMonth(points[0].month, true)}</span>
-        <span>{formatMonth(points[Math.floor(points.length / 2)].month, true)}</span>
-        <span>{formatMonth(points[points.length - 1].month, true)}</span>
-      </div>
-      <div className="flex gap-4 text-xs text-muted-foreground">
-        <span className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm bg-accent-primary/80" /> Crédits / échéances
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm bg-muted-foreground/30" /> Autres prélèvements
-        </span>
-      </div>
+            <p className="w-20 text-right text-xl font-bold tabular-nums">{formatEuro(step.expenses)}</p>
+          </div>
+          {step.installments > 0 && (
+            <p className="mt-1 text-xs text-muted-foreground">dont {formatEuro(step.installments)} de crédits</p>
+          )}
+        </div>
+      ))}
+
+      {steps.length === 1 ? (
+        <p className="text-sm text-muted-foreground">Aucun changement prévu dans les 3 prochaines années.</p>
+      ) : (
+        totalDelta < 0 && (
+          <p className="flex items-center gap-2 rounded-xl bg-success/10 px-3 py-2 text-sm font-medium text-success">
+            <TrendingDown className="size-4 shrink-0" />
+            {formatEuro(Math.abs(totalDelta))} de moins par mois d&apos;ici {formatMonth(steps[steps.length - 1].month)}
+          </p>
+        )
+      )}
     </div>
   );
 };

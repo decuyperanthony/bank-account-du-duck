@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { CalendarClock, CheckCircle2, Landmark, Plus } from "lucide-react";
 import { PageLayout } from "@/components/layout/page-layout";
-import { EndingsTimeline, ProjectionChart } from "@/components/credits/credit-insights";
+import { EndingsTimeline, PaymentSteps } from "@/components/credits/credit-insights";
 import { useOfflineSync } from "@/hooks/use-offline-sync";
 import { CATEGORY_LABELS, type Category } from "@/lib/categories";
 import {
@@ -218,8 +218,11 @@ export default function CreditsPage() {
           )}
         </div>
 
-        <Section title="Projection des dépenses fixes" icon={<CalendarClock className="size-4" />}>
-          <ProjectionChart prelevements={prelevements} />
+        <Section title="Ce que tu paies par mois" icon={<CalendarClock className="size-4" />}>
+          <p className="-mt-2 mb-4 text-xs text-muted-foreground">
+            Total de tes prélèvements fixes, sans les courses ni les dépenses du quotidien.
+          </p>
+          <PaymentSteps prelevements={prelevements} />
         </Section>
 
         <Section title="Ce qui se libère" icon={<CheckCircle2 className="size-4" />}>
