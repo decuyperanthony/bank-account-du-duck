@@ -91,5 +91,29 @@ export const bankTransactions = pgTable("bank_transactions", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+/**
+ * Historique des crédits : un crédit supprimé de la liste des prélèvements
+ * (ou terminé) est conservé ici pour garder la trace qu'il a existé.
+ */
+export const creditHistory = pgTable("credit_history", {
+  id: serial("id").primaryKey(),
+  /** id du prélèvement d'origine (supprimé depuis) */
+  sourceId: integer("source_id").unique(),
+  title: text("title").notNull(),
+  category: text("category").default("credit").notNull(),
+  day: integer("day").notNull(),
+  amount: real("amount").notNull(),
+  /** Capital emprunté, hors intérêts */
+  borrowedAmount: real("borrowed_amount"),
+  installments: integer("installments").notNull(),
+  /** "YYYY-MM" de la 1re et de la dernière échéance */
+  firstMonth: text("first_month").notNull(),
+  lastMonth: text("last_month").notNull(),
+  /** Supprimé avant la dernière échéance prévue */
+  endedEarly: boolean("ended_early").default(false).notNull(),
+  archivedAt: timestamp("archived_at").defaultNow().notNull(),
+});
+
+export type CreditHistoryItem = typeof creditHistory.$inferSelect;
 export type ImportRule = typeof importRules.$inferSelect;
 export type BankTransaction = typeof bankTransactions.$inferSelect;

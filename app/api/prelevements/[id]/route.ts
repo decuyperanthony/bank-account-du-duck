@@ -2,6 +2,7 @@ import { getDb } from "@/db";
 import { prelevements } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
+import { archiveCredit } from "@/lib/credit-history";
 
 // PUT update prelevement
 export async function PUT(
@@ -55,6 +56,15 @@ export async function DELETE(
   try {
     const db = getDb();
     const { id } = await params;
+
+    // Un paiement étalé supprimé est conservé dans l'historique des crédits.
+    // Ne doit jamais empêcher la suppression (ex : table pas encore créée).
+    try {
+      const [row] = await db.select().from(prelevements).where(eq(prelevements.id, Number(id)));
+      if (row?.endDate) await archiveCredit(db, row);
+    } catch (error) {
+      console.error("Credit archive failed:", error);
+    }
 
     const result = await db
       .delete(prelevements)
